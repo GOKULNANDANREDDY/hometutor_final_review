@@ -1,0 +1,55 @@
+version: "3.8"
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: ht_db
+    environment:
+      MYSQL_ROOT_PASSWORD: "1Gokulmals$"
+      MYSQL_DATABASE: hometutor
+    volumes:
+      - db_data:/var/lib/mysql
+    # If your host already runs MySQL, change the host port mapping
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: backend.Dockerfile
+    container_name: ht_backend
+    environment:
+      # Tell Spring Boot to connect to the 'db' container
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/hometutor?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: "1Gokulmals$"
+      SERVER_PORT: 1202
+    depends_on:
+      - db
+    restart: unless-stopped
+    # Note: No healthcheck to avoid requiring curl/nc in the container image
+    ports:
+      # Map container port 1202 to host 1203 (1202 is used by Kubernetes)
+      - "1203:1202"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: frontend.Dockerfile
+    container_name: ht_frontend
+    environment:
+      # If frontend needs to reach backend, you can inject the backend base URL here
+      VITE_BACKEND_URL: http://localhost:1202
+    depends_on:
+      - backend
+    restart: unless-stopped
+    ports:
+      - "5173:80" # maps host:5173 -> container:80 (nginx)
+
+volumes:
+  db_data: {}
